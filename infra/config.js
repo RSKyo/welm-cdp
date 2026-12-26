@@ -27,10 +27,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
+import packageJson from "../package.json" with { type: "json" };
 
-const WELM_HOME = nodePath.join(os.homedir(), ".local", "share", "welm");
-
-const CONFIG_PATH = nodePath.join(WELM_HOME, "config.json");
+const APP_NAME = packageJson.name;
+const APP_CONFIG_DIR = getAppConfigDir(APP_NAME);
+const APP_CONFIG_PATH = nodePath.join(APP_CONFIG_DIR, "config.json");
 
 const unsafePathKeys = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -114,11 +115,39 @@ function set(keyPath, value) {
 // Private Helpers
 // -----------------------------------------------------------------------------
 
+function getPlatform() {
+  switch (process.platform) {
+    case "win32":
+      return "windows";
+
+    case "darwin":
+      return "macos";
+
+    default:
+      return process.platform;
+  }
+}
+
+function getAppConfigDir(appName) {
+  const homeDir = os.homedir();
+
+  switch (getPlatform()) {
+    case "windows":
+      return nodePath.join(
+        process.env.LOCALAPPDATA || nodePath.join(homeDir, "AppData", "Local"),
+        appName,
+      );
+
+    default:
+      return nodePath.join(homeDir, ".local", "share", appName);
+  }
+}
+
 function readConfigFile() {
   let raw;
 
   try {
-    raw = fs.readFileSync(CONFIG_PATH, "utf-8");
+    raw = fs.readFileSync(APP_CONFIG_PATH, "utf-8");
   } catch (error) {
     if (error?.code === "ENOENT") {
       return {};
@@ -136,12 +165,12 @@ function readConfigFile() {
   try {
     configJson = JSON.parse(raw);
   } catch {
-    throw new Error(`[config] invalid JSON file: ${CONFIG_PATH}`);
+    throw new Error(`[config] invalid JSON file: ${APP_CONFIG_PATH}`);
   }
 
   if (!isPlainObject(configJson)) {
     throw new Error(
-      `[config] config root must be a plain object: ${CONFIG_PATH}`,
+      `[config] config root must be a plain object: ${APP_CONFIG_PATH}`,
     );
   }
 
@@ -149,17 +178,17 @@ function readConfigFile() {
 }
 
 function writeConfigFile(configJson) {
-  fs.mkdirSync(WELM_HOME, {
+  fs.mkdirSync(APP_CONFIG_DIR, {
     recursive: true,
   });
 
   const content = JSON.stringify(configJson, null, 2);
 
-  const tempPath = `${CONFIG_PATH}.${process.pid}.${Date.now()}.tmp`;
+  const tempPath = `${APP_CONFIG_PATH}.${process.pid}.${Date.now()}.tmp`;
 
   try {
     fs.writeFileSync(tempPath, content, "utf-8");
-    fs.renameSync(tempPath, CONFIG_PATH);
+    fs.renameSync(tempPath, APP_CONFIG_PATH);
   } finally {
     if (fs.existsSync(tempPath)) {
       fs.unlinkSync(tempPath);
