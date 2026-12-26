@@ -1,10 +1,11 @@
 // -----------------------------------------------------------------------------
-// infra/config
+// infra/config.js
 // -----------------------------------------------------------------------------
-// Shared persistent configuration for Welm projects.
+// Application-specific persistent configuration management.
 //
 // Configuration file:
-// - ~/.local/share/welm/config.json
+// - Windows: %LOCALAPPDATA%/<app-name>/config.json
+// - macOS/Linux: ~/.local/share/<app-name>/config.json
 //
 // Public API:
 // - config.load()
@@ -12,16 +13,20 @@
 // - config.set(keyPath, value)
 //
 // Design:
-// - Configuration is stored as one JSON object.
-// - Projects use top-level namespaces such as cdp and radio.
-// - get() and set() use dot keyPath such as "cdp.chromeBin".
-// - Missing configuration files are treated as empty objects.
+// - The application name is automatically obtained from package.json.
+// - The configuration directory is resolved based on the operating system.
+// - Configuration is stored as a single JSON object.
+// - Nested configuration values are accessed using dot-separated key paths.
+// - Missing or empty configuration files are treated as empty objects.
+// - Missing intermediate objects are created automatically when setting values.
+// - Unsafe path keys are rejected to prevent prototype pollution.
+// - The configuration directory is created automatically when needed.
 // - Files are written through a temporary file and atomically replaced.
-// - Read and write operations are synchronous because configuration is small
-//   and normally accessed only during startup or explicit configuration changes.
+// - Read and write operations are synchronous because configuration files
+//   are small and normally accessed during startup or configuration changes.
 //
-// Version: 0.2.0
-// Last modified: 2026-07-17
+// Version: 0.3.0
+// Last modified: 2026-12-26
 // -----------------------------------------------------------------------------
 
 import fs from "node:fs";
